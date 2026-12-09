@@ -9,37 +9,11 @@
   <title>Orca AI 노트북</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./styles.css?v=1" />
+  <link rel="stylesheet" href="./styles.css?v=2" />
 </head>
 <body>
-  <!-- Invite Code Lock Screen -->
-  <div class="auth-gate" id="authGate">
-    <div class="auth-card">
-      <div class="auth-logo">🎙️</div>
-      <h1>Orca AI 노트북</h1>
-      <p class="auth-sub">음성 녹음 · 한·베·영 회의록 요약 · 문서 생성<br />초대코드를 입력하면 바로 입장합니다.</p>
-      <form class="auth-form" id="authForm">
-        <input
-          type="password"
-          id="authCodeInput"
-          class="auth-input"
-          placeholder="초대코드 입력"
-          inputmode="text"
-          autocomplete="current-password"
-          required
-        />
-        <button type="submit" class="auth-btn" id="btnAuthSubmit">입장하기</button>
-      </form>
-      <div class="auth-err hidden" id="authError"></div>
-      <p class="auth-foot">
-        🔒 한 번 인증하면 이 기기에서 자동 로그인됩니다.<br />
-        모든 녹음·요약은 본인 기기 내부에만 안전하게 보관됩니다.
-      </p>
-    </div>
-  </div>
-
-  <!-- Main Workspace App -->
-  <div class="app hidden" id="mainApp">
+  <!-- Main Workspace App (Zero-Password 1-Tap Open) -->
+  <div class="app" id="mainApp">
     <header class="topbar">
       <div class="top-left">
         <span class="logo-dot">🎙️</span>
@@ -217,22 +191,21 @@
     <span id="busyText">AI가 처리 중입니다...</span>
   </div>
 
-  <!-- Settings / Lock Modal -->
+  <!-- Settings Modal -->
   <div class="modal-backdrop hidden" id="settingsModal">
     <div class="modal-card">
       <div class="modal-head">
-        <h3>⚙️ 연결 및 보안 설정</h3>
+        <h3>⚙️ 연결 및 데이터 안내</h3>
         <button type="button" class="close-x" id="btnCloseSettings">✕</button>
       </div>
       <p class="modal-desc">
-        🟢 <b>Cloudflare 고속 AI (Whisper + LLM)</b>에 초대코드로 안전하게 연결되어 있습니다.<br />
-        테일스케일이나 집 PC 없이 24시간 언제 어디서나 작동합니다.
+        🟢 <b>Cloudflare 고속 AI (Whisper + LLM)</b>에 바로 연결되어 있습니다.<br />
+        테일스케일이나 집 PC 없이 24시간 언제 어디서나 1탭으로 작동합니다.
       </p>
       <p class="modal-desc">
         🔐 <b>개인 데이터 보호</b>: 저장한 녹음·요약 노트는 서버가 아닌 <b>현재 기기 브라우저 내부(IndexedDB)</b>에만 저장되어 다른 사용자와 절대 섞이지 않습니다.
       </p>
       <div class="modal-actions">
-        <button type="button" class="btn-danger-outline" id="btnLogoutLock">🔒 잠금 / 초대코드 변경</button>
         <button type="button" class="btn-outline" id="btnCloseSettings2">닫기</button>
       </div>
     </div>
@@ -263,7 +236,7 @@
         <button type="button" class="close-x" id="btnCloseShareModal">✕</button>
       </div>
       <p class="modal-desc">
-        테일스케일 없이 아래 주소와 <b>초대코드</b>만 있으면 폰·노트북 어디서나 1탭으로 바로 열립니다.
+        테일스케일·비밀번호 없이 아래 주소만 누르면 폰·노트북 어디서나 1탭으로 바로 열립니다.
       </p>
       <div class="url-box" id="shareUrlBox">-</div>
       <p class="modal-desc" style="margin-top:10px">
@@ -276,7 +249,7 @@
   </div>
 
   <div class="toast hidden" id="toast"></div>
-  <script src="./docx_export.js?v=1"></script>
-  <script src="./app.js?v=1"></script>
+  <script src="./docx_export.js?v=2"></script>
+  <script src="./app.js?v=2"></script>
 </body>
 </html>

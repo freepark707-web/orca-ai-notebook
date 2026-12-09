@@ -2,7 +2,6 @@
   "use strict";
 
   const WORKER_BASE = "https://proud-brook-b962.freepark707.workers.dev";
-  const STORAGE_CODE_KEY = "orca_nb_invite_code_v1";
   const DB_NAME = "orca_ai_notebook_db_v1";
   const DB_VERSION = 1;
 
@@ -18,7 +17,6 @@
   const $ = (id) => document.getElementById(id);
 
   let state = {
-    inviteCode: "",
     notebooks: [], // saved notebooks only
     active: null,  // either a saved notebook or a fresh unsaved blank draft
     centerTab: "summary",
@@ -217,34 +215,15 @@
     await refreshSavedNotebooks();
   }
 
-  // ---------------- Worker API Calls ----------------
-  async function workerAuth(code) {
-    const r = await fetch(`${WORKER_BASE}/notebook/auth`, {
-      method: "POST",
-      headers: { "X-Notebook-Code": code },
-    });
-    if (r.status === 404) {
-      throw new Error("WORKER_NOT_UPDATED");
-    }
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok || !data.ok) {
-      throw new Error(data.error || "초대코드가 올바르지 않습니다.");
-    }
-    return data;
-  }
-
+  // ---------------- Worker API Calls (Zero-Password, Auto-Fallback) ----------------
   async function workerJson(path, payload) {
     const r = await fetch(`${WORKER_BASE}${path}`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Notebook-Code": state.inviteCode,
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    if (r.status === 401) {
-      lockApp("초대코드가 만료되었거나 변경되었습니다. 다시 입력해 주세요.");
-      throw new Error("초대코드 인증이 필요합니다.");
+    if (r.status === 404) {
+      throw new Error("Cloudflare Worker에 AI 요약 코드를 1회 Deploy하면 자동 요약이 작동합니다.");
     }
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || `요청 실패 (${r.status})`);
@@ -252,19 +231,23 @@
   }
 
   async function workerStt(blob, filename, language) {
-    const fd = new FormData();
-    fd.append("file", blob, filename);
-    if (language && language !== "auto") {
-      fd.append("language", language);
-    }
-    const r = await fetch(`${WORKER_BASE}/notebook/stt`, {
-      method: "POST",
-      headers: { "X-Notebook-Code": state.inviteCode },
-      body: fd,
-    });
-    if (r.status === 401) {
-      lockApp("초대코드가 만료되었거나 변경되었습니다. 다시 입력해 주세요.");
-      throw new Error("초대코드 인증이 필요합니다.");
+    const makeForm = () => {
+      const fd = new FormData();
+      fd.append("file", blob, filename);
+      if (language && language !== "auto") {
+        fd.append("language", language);
+      }
+      return fd;
+    };
+    let r = await fetch(`${WORKER_BASE}/notebook/stt`, { method: "POST", body: makeForm() });
+    if (r.status === 404) {
+      // Seamless fallback to existing live /stt endpoint!
+      r = await fetch(`${WORKER_BASE}/stt`, { method: "POST", body: makeForm() });
+      const raw = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(raw.error || `음성 인식 실패 (${r.status})`);
+      const txt = String(raw.text || "").trim();
+      if (!txt) throw new Error("음성이 너무 작거나 말이 감지되지 않았습니다.");
+      return { ok: true, text: txt, segments: [{ t: "00:00", text: txt }], duration_sec: 0 };
     }
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || `음성 인식 실패 (${r.status})`);
@@ -276,59 +259,6 @@
       .map((s) => `### ${s.title}\n${s.transcript || ""}`)
       .join("\n\n")
       .trim();
-  }
-
-  // ---------------- Auth Gate ----------------
-  function showAuthError(msg, isWarn = false) {
-    const box = $("authError");
-    box.textContent = msg;
-    box.classList.toggle("warn", isWarn);
-    box.classList.remove("hidden");
-  }
-
-  function lockApp(reason = "") {
-    localStorage.removeItem(STORAGE_CODE_KEY);
-    state.inviteCode = "";
-    $("mainApp").classList.add("hidden");
-    $("authGate").classList.remove("hidden");
-    $("authCodeInput").value = "";
-    if (reason) showAuthError(reason, false);
-    else $("authError").classList.add("hidden");
-    setTimeout(() => $("authCodeInput").focus(), 60);
-  }
-
-  async function unlockWithCode(code, silent = false) {
-    const trimmed = String(code || "").trim();
-    if (!trimmed) return;
-    const btn = $("btnAuthSubmit");
-    btn.disabled = true;
-    btn.textContent = "확인 중...";
-    $("authError").classList.add("hidden");
-    try {
-      await workerAuth(trimmed);
-      state.inviteCode = trimmed;
-      localStorage.setItem(STORAGE_CODE_KEY, trimmed);
-      $("authGate").classList.add("hidden");
-      $("mainApp").classList.remove("hidden");
-      await initWorkspace();
-      if (!silent) showToast("🔓 입장 완료! 바로 녹음을 시작하세요.");
-    } catch (err) {
-      if (err.message === "WORKER_NOT_UPDATED") {
-        showAuthError(
-          "관리자 안내: Cloudflare Worker에 새 코드가 아직 반영되지 않았습니다. Cloudflare 대시보드에 업데이트 코드를 붙여넣고 Deploy한 뒤 다시 눌러주세요.",
-          true
-        );
-      } else {
-        if (silent) {
-          localStorage.removeItem(STORAGE_CODE_KEY);
-        } else {
-          showAuthError(err.message || "초대코드가 올바르지 않습니다.", false);
-        }
-      }
-    } finally {
-      btn.disabled = false;
-      btn.textContent = "입장하기";
-    }
   }
 
   async function initWorkspace() {
@@ -767,11 +697,6 @@
   }
 
   // ---------------- Event Bindings ----------------
-  $("authForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    unlockWithCode($("authCodeInput").value, false);
-  });
-
   $("btnRecStart").addEventListener("click", startRecording);
   $("btnRecStop").addEventListener("click", stopRecording);
   $("btnGlobalRecStop").addEventListener("click", stopRecording);
@@ -1000,10 +925,6 @@
   $("btnOpenSettings").addEventListener("click", () => $("settingsModal").classList.remove("hidden"));
   $("btnCloseSettings").addEventListener("click", () => $("settingsModal").classList.add("hidden"));
   $("btnCloseSettings2").addEventListener("click", () => $("settingsModal").classList.add("hidden"));
-  $("btnLogoutLock").addEventListener("click", () => {
-    $("settingsModal").classList.add("hidden");
-    lockApp("");
-  });
 
   $("btnOpenTextModal").addEventListener("click", () => $("textModal").classList.remove("hidden"));
   $("btnCloseTextModal").addEventListener("click", () => $("textModal").classList.add("hidden"));
@@ -1039,11 +960,6 @@
     showToast("📋 접속 주소를 복사했습니다!");
   });
 
-  // Boot: auto-verify saved invite code if present
-  const savedCode = localStorage.getItem(STORAGE_CODE_KEY);
-  if (savedCode) {
-    unlockWithCode(savedCode, true);
-  } else {
-    setTimeout(() => $("authCodeInput").focus(), 60);
-  }
+  // Boot straight into clean blank workspace (Zero-Password)
+  initWorkspace();
 })();
