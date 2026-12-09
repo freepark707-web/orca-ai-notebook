@@ -1,0 +1,18 @@
+{
+  "name": "Orca AI 노트북",
+  "short_name": "AI노트북",
+  "description": "음성 녹음 · AI 요약 · 한/베/영 회의록 · 문서 자동 생성",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f9",
+  "theme_color": "#3182f6",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
